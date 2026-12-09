@@ -5,6 +5,21 @@
 // Site de Dra. Milena (dramilenajacome.com.br): os arquivos ficam em /_dramilenajacome/
 // neste mesmo projeto. Nesse domínio, "/" mostra essa pasta; em nivva.com.br a pasta
 // não aparece (redireciona para o domínio dela, para não duplicar conteúdo no Google).
+import { syncCrm } from './servidor/sync-crm.js';
+
+// Sincronia CRM -> Ads/Meta/GA4 (fase 2). Venda = oportunidade won em qualquer pipeline.
+const CFG_SYNC = {
+  modelo: 'local',
+  pipelineId: '2DYOzVlngpFhHkhMImy3',
+  etapasAgendou: ['9e9ae711-04ae-4729-bfeb-5ec68000adf0'],
+  convAgendado: '6883246477', // AGENDAMENTO (conta 1996464795), reutilizada
+  convVenda: '6883246483',    // VENDA GANHA (conta 1996464795), reutilizada
+  valorPadrao: 0,              // ticket médio pendente: envia monetaryValue da opp quando existir
+  campoGclid: '', campoGaClientId: '', // campos ainda não existem no GHL: sem eles o Google/GA4 pulam o contato
+  campos: { ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
+  etapasValor: {},
+};
+
 const PASTA_MILENA = '/_dramilenajacome';
 const DOMINIO_MILENA = 'dramilenajacome.com.br';
 const ARQUIVOS_COMPARTILHADOS = ['/favicon-32.png', '/apple-touch-icon.png', '/favicon.ico'];
@@ -43,6 +58,13 @@ export default {
     const limpo = caminhoLimpo(url.pathname);
     if (limpo !== url.pathname) {
       return Response.redirect(`${url.origin}${limpo}${url.search}`, 301);
+    }
+    // Rota do sync: só POST, com chave; dry-run por padrão; SYNC_ENABLED desligado por padrão (ver servidor/sync-crm.js).
+    if (url.pathname === '/api/sync' && url.hostname === 'nivva.com.br') {
+      if (request.method !== 'POST') return new Response('método', { status: 405 });
+      if (!env.SYNC_KEY || request.headers.get('x-sync-key') !== env.SYNC_KEY) return new Response('não autorizado', { status: 401 });
+      const dryRun = url.searchParams.get('dry_run') !== '0';
+      try { return Response.json(await syncCrm(env, CFG_SYNC, { dryRun })); } catch (e) { return Response.json({ erro: String(e.message || e) }, { status: 500 }); }
     }
     if (url.hostname.endsWith(DOMINIO_MILENA)) {
       return siteMilena(request, env, url);
