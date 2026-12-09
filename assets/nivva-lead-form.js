@@ -307,6 +307,7 @@
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: 'lead_form_submit',
+      event_id: 'lf-' + Date.now() + '-' + Math.random().toString(16).slice(2),
       pagina: window.location.pathname,
       assunto: dados.assunto.valor,
       codigo_origem: form.elements.codigo_origem.value,

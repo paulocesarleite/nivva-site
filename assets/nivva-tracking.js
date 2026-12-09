@@ -13,7 +13,7 @@
 
   var STORAGE_KEY = 'nivva_origem';
   var PARAMS = [
-    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
     'fbclid', 'gclid', 'ttclid', 'msclkid'
   ];
 
@@ -62,6 +62,13 @@
   }
 
   var origem = capturarOrigem();
+  // Saude: utm_term nunca entra aqui (o nivva-consent.js ja tira da URL).
+  delete origem.utm_term;
+  window.nvAttr = origem;
+
+  function novoEventId() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'ev-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
 
   // Formulario antes do WhatsApp:
   // - artigos do blog: sempre;
@@ -146,8 +153,10 @@
     var link = evento.target.closest('a[href*="wa.me"], a[href*="api.whatsapp.com"]');
     if (!link) return;
 
+    var eventId = novoEventId();
     window.dataLayer.push({
       event: 'whatsapp_click',
+      event_id: eventId,
       pagina: window.location.pathname,
       titulo_pagina: document.title,
       secao: rotuloDoLink(link),
@@ -155,5 +164,7 @@
       destino: link.getAttribute('href'),
       origem: origem
     });
+    // Evento padrao de lead (FASES B8). Mesmo event_id do whatsapp_click, para o CAPI da fase 2 deduplicar.
+    window.dataLayer.push({ event: 'generate_lead', event_id: eventId, lead_source: 'whatsapp', secao: rotuloDoLink(link) });
   }, true); // captura: registra o clique mesmo se outro handler parar a propagacao
 })();
