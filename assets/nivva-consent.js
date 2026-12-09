@@ -56,7 +56,7 @@
   function gravar(valor) {
     try { localStorage.setItem(CHAVE, JSON.stringify({ v: valor, t: Date.now() })); } catch (e) {}
     window.gtag('consent', 'update', estado(valor));
-    window.dataLayer.push({ event: 'nivva_consent', consentimento: valor });
+    window.dataLayer.push({ event: 'rt_consent', consentimento: valor });
   }
 
   var css = '' +
