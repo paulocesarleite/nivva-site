@@ -64,7 +64,11 @@
   var origem = capturarOrigem();
   // Saude: utm_term nunca entra aqui (o nivva-consent.js ja tira da URL).
   delete origem.utm_term;
-  window.nvAttr = origem;
+  // Formato lido pelo qa.mjs do squad (source/campaign); o resto segue em nivva_origem.
+  window.nvAttr = Object.assign({}, origem, {
+    source: origem.gclid ? 'google-ads' : (origem.fbclid ? 'meta-ads' : (origem.utm_source || 'direto')),
+    campaign: origem.utm_campaign || ''
+  });
 
   function novoEventId() {
     return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'ev-' + Date.now() + '-' + Math.random().toString(16).slice(2);
