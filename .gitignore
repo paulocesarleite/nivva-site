@@ -2,3 +2,5 @@
 .playwright-mcp/
 .wrangler/
 node_modules/
+
+.serena/
