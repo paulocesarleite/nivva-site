@@ -23,12 +23,26 @@ async function siteMilena(request, env, url) {
   return resposta;
 }
 
+// shortcut: nao mexe em nomes com ponto que nao sejam .html (mp4, png, js...). A prova de Search Console fica como esta.
+const ARQUIVOS_HTML_FIXOS = ['/googlec30869c5fbe6d045.html'];
+function caminhoLimpo(p) {
+  if (p === '/' || ARQUIVOS_HTML_FIXOS.includes(p)) return p;
+  if (p.endsWith('/index.html')) p = p.slice(0, -'index.html'.length);
+  else if (p.endsWith('.html')) p = p.slice(0, -'.html'.length);
+  return p.length > 1 ? p.replace(/\/+$/, '') || '/' : p;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     // Um endereço só para a Nivva: www e http vão para https://nivva.com.br (evita cópia no Google).
     if (url.hostname === 'www.nivva.com.br' || (url.hostname === 'nivva.com.br' && url.protocol === 'http:')) {
       return Response.redirect(`https://nivva.com.br${url.pathname}${url.search}`, 301);
+    }
+    // Barra no fim e .html: 301 direto para o endereço limpo (o Cloudflare usava 307, que o Google trata como temporário).
+    const limpo = caminhoLimpo(url.pathname);
+    if (limpo !== url.pathname) {
+      return Response.redirect(`${url.origin}${limpo}${url.search}`, 301);
     }
     if (url.hostname.endsWith(DOMINIO_MILENA)) {
       return siteMilena(request, env, url);
