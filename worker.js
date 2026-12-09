@@ -6,6 +6,8 @@
 // neste mesmo projeto. Nesse domínio, "/" mostra essa pasta; em nivva.com.br a pasta
 // não aparece (redireciona para o domínio dela, para não duplicar conteúdo no Google).
 import { syncCrm } from './servidor/sync-crm.js';
+import { registrarClique, comCookieVisitante } from './servidor/clique.js';
+import { gateway } from './servidor/gateway.js';
 
 // Sincronia CRM -> Ads/Meta/GA4 (fase 2). Venda = oportunidade won em qualquer pipeline.
 const CFG_SYNC = {
@@ -55,7 +57,8 @@ export default {
       return Response.redirect(`https://nivva.com.br${url.pathname}${url.search}`, 301);
     }
     // Barra no fim e .html: 301 direto para o endereço limpo (o Cloudflare usava 307, que o Google trata como temporário).
-    const limpo = caminhoLimpo(url.pathname);
+    const doGateway = env.GATEWAY_PATH && url.pathname.startsWith('/' + env.GATEWAY_PATH);
+    const limpo = doGateway || url.pathname.startsWith('/api/') ? url.pathname : caminhoLimpo(url.pathname);
     if (limpo !== url.pathname) {
       return Response.redirect(`${url.origin}${limpo}${url.search}`, 301);
     }
@@ -66,6 +69,15 @@ export default {
       const dryRun = url.searchParams.get('dry_run') !== '0';
       try { return Response.json(await syncCrm(env, CFG_SYNC, { dryRun })); } catch (e) { return Response.json({ erro: String(e.message || e) }, { status: 500 }); }
     }
+    // A3/A5: clique e lead do site, mesma origem. Sem dados na resposta além do status.
+    if (url.pathname === '/api/clique' && url.hostname === 'nivva.com.br') {
+      if (request.method !== 'POST') return new Response('método', { status: 405 });
+      return registrarClique(request, env);
+    }
+    // X1: Google tag gateway (só com GATEWAY_PATH e GTM_ID nas vars).
+    if (env.GATEWAY_PATH && env.GTM_ID && url.hostname === 'nivva.com.br' && (url.pathname === '/' + env.GATEWAY_PATH || url.pathname.startsWith('/' + env.GATEWAY_PATH + '/'))) {
+      return gateway(request, env);
+    }
     if (url.hostname.endsWith(DOMINIO_MILENA)) {
       return siteMilena(request, env, url);
     }
@@ -74,7 +86,8 @@ export default {
       return Response.redirect(`https://${DOMINIO_MILENA}${resto}`, 301);
     }
     if (!url.pathname.endsWith('.mp4')) {
-      return env.ASSETS.fetch(request);
+      const r = await env.ASSETS.fetch(request);
+      return url.hostname === 'nivva.com.br' ? comCookieVisitante(request, r) : r; // A4
     }
 
     // Busca o arquivo inteiro nos ativos (sem o cabeçalho Range).

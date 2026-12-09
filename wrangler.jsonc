@@ -27,6 +27,10 @@
     "WABA_ID": "",
     "META_CAPI_ENABLED": "false",
     "SYNC_ENABLED": "false",
+    "CLIQUE_ENABLED": "false",
+    "GTM_ID": "GTM-PWV952HD",
+    // X1: ligar só depois de ativar o Google tag gateway no GTM com este mesmo caminho. Vazio = desligado.
+    "GATEWAY_PATH": "",
     "ADS_REQUIRE_CONSENT": "true"
   }
 }

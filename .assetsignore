@@ -10,3 +10,4 @@ node_modules
 .wrangler
 worker.js
 servidor
+scripts

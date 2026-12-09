@@ -39,6 +39,7 @@
   window.gtag('consent', 'default', padrao);
 
   var salva = lerEscolha();
+  if (salva !== 'unset') { try { document.cookie = 'nv_cc=' + salva + '; Max-Age=31536000; Path=/; Secure; SameSite=Lax'; } catch (e) {} }
   if (salva === 'granted') window.gtag('consent', 'update', estado('granted'));
 
   // Saúde: palavra-chave da busca e alvo do anúncio não podem seguir para Google/Meta.
@@ -55,6 +56,8 @@
 
   function gravar(valor) {
     try { localStorage.setItem(CHAVE, JSON.stringify({ v: valor, t: Date.now() })); } catch (e) {}
+    // Cookie sem identificador: só avisa o servidor se pode criar o cookie de visitante (nv_vid).
+    try { document.cookie = 'nv_cc=' + valor + '; Max-Age=31536000; Path=/; Secure; SameSite=Lax'; } catch (e) {}
     window.gtag('consent', 'update', estado(valor));
     window.dataLayer.push({ event: 'rt_consent', consentimento: valor });
   }

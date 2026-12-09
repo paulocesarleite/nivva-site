@@ -305,15 +305,17 @@
     var primeiroNome = nome.split(/\s+/)[0];
 
     window.dataLayer = window.dataLayer || [];
+    var idForm = 'lf-' + Date.now() + '-' + Math.random().toString(16).slice(2);
     window.dataLayer.push({
       event: 'lead_form_submit',
-      event_id: 'lf-' + Date.now() + '-' + Math.random().toString(16).slice(2),
+      event_id: idForm,
       pagina: window.location.pathname,
       assunto: dados.assunto.valor,
       codigo_origem: form.elements.codigo_origem.value,
       origem: dados.origem
     });
     marcarEnviado();
+    if (window.nvClique) window.nvClique({ metodo: 'form', event_id: idForm, nome: primeiroNome, telefone: form.elements.phone.value });
 
     // Conversao do Google Ads (tag carregada pelo nivva-tracking.js).
     if (typeof window.gtag === 'function') {
