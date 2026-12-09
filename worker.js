@@ -6,6 +6,7 @@
 // neste mesmo projeto. Nesse domínio, "/" mostra essa pasta; em nivva.com.br a pasta
 // não aparece (redireciona para o domínio dela, para não duplicar conteúdo no Google).
 import { syncCrm } from './servidor/sync-crm.js';
+import { leadFormulario, leadMensagem } from './servidor/crm-lead.js';
 import { registrarClique, comCookieVisitante } from './servidor/clique.js';
 import { gateway } from './servidor/gateway.js';
 
@@ -17,9 +18,16 @@ const CFG_SYNC = {
   convAgendado: '6883246477', // AGENDAMENTO (conta 1996464795), reutilizada
   convVenda: '6883246483',    // VENDA GANHA (conta 1996464795), reutilizada
   valorPadrao: 0,              // ticket médio pendente: envia monetaryValue da opp quando existir
-  campoGclid: '', campoGaClientId: '', // campos ainda não existem no GHL: sem eles o Google/GA4 pulam o contato
+  campoGclid: 'YuLLL4t86mFCeADhDyWw', campoGaClientId: 'IL3hsQGOcSFWMiHJDr34', // A6: campos criados no GHL (09/12/2026)
   campos: { ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
   etapasValor: {},
+};
+
+// A6: lead do formulário/WhatsApp grava a origem nos campos do contato. Sem etapaNovo: não abre oportunidade (o HUB já abre).
+// Sem tags: tag nova poderia disparar workflow existente do GHL que manda mensagem.
+const CFG_CRM = {
+  tags: false,
+  campos: { gclid: 'YuLLL4t86mFCeADhDyWw', ga_client_id: 'IL3hsQGOcSFWMiHJDr34', origem: 'Ul1HkLllw4c9UbNQFOr9', campanha: 'U4607wyzNEEOKraFNCS8', codigo: 'KjL91Ora3fmqdtBKoiHA', pagina: 'kL0cCyFT2Fe3wFnZIRqF', ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
 };
 
 const PASTA_MILENA = '/_dramilenajacome';
@@ -72,7 +80,17 @@ export default {
     // A3/A5: clique e lead do site, mesma origem. Sem dados na resposta além do status.
     if (url.pathname === '/api/clique' && url.hostname === 'nivva.com.br') {
       if (request.method !== 'POST') return new Response('método', { status: 405 });
-      return registrarClique(request, env);
+      return registrarClique(request, env, (env2, pessoa, o) => leadFormulario(env2, CFG_CRM, pessoa, o));
+    }
+    // A6: webhook do workflow do GHL ("Customer replied" > Webhook) liga a 1a mensagem ao clique guardado. Só grava no CRM.
+    if (url.pathname === '/api/crm/mensagem' && url.hostname === 'nivva.com.br') {
+      if (request.method !== 'POST') return new Response('método', { status: 405 });
+      const chave = request.headers.get('x-crm-key') || '';
+      if (!env.CRM_WEBHOOK_KEY || chave !== env.CRM_WEBHOOK_KEY) return new Response('não autorizado', { status: 401 });
+      if (String(env.CLIQUE_ENABLED).toLowerCase() !== 'true') return Response.json({ dry_run: true });
+      if (!env.KV) return Response.json({ erro: 'KV não configurado' }, { status: 500 });
+      let d; try { d = JSON.parse(await request.text()); } catch (e) { return Response.json({ erro: 'json' }, { status: 400 }); }
+      try { return Response.json(await leadMensagem(env, CFG_CRM, d)); } catch (e) { return Response.json({ erro: String(e.message || e).slice(0, 160) }, { status: 500 }); }
     }
     // X1: Google tag gateway (só com GATEWAY_PATH e GTM_ID nas vars).
     if (env.GATEWAY_PATH && env.GTM_ID && url.hostname === 'nivva.com.br' && (url.pathname === '/' + env.GATEWAY_PATH || url.pathname.startsWith('/' + env.GATEWAY_PATH + '/'))) {

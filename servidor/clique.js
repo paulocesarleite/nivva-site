@@ -2,7 +2,7 @@
 // Mesma origem que o site (nivva.com.br/api/clique): beacon first-party, sem proxy.
 // Guardrails: CLIQUE_ENABLED desligado por padrão (só devolve o que faria, nada é gravado nem enviado);
 // META_CAPI_ENABLED desligado por padrão (metaEvento); Meta/Google só de quem aceitou cookies (ADS_REQUIRE_CONSENT).
-// Não escreve no GHL: o contato e a oportunidade continuam vindo do formulário/HUB (A6 fica para depois).
+// A6: só o formulário (metodo=form) grava no GHL, por crmLead (campos de origem; sem oportunidade, sem tag, sem mensagem).
 import { metaEvento } from './conversoes.js';
 
 const VID = 'nv_vid';
@@ -23,7 +23,7 @@ export function comCookieVisitante(request, resposta) {
 const json = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'content-type': 'application/json' } });
 
 // A3 + A5. Corpo (texto JSON): { metodo: 'whatsapp'|'form', event_id, ref, consent, nome?, telefone?, utm_*, gclid, fbclid, fbp, fbc, page }
-export async function registrarClique(request, env) {
+export async function registrarClique(request, env, crmLead) {
   const origem = request.headers.get('Origin') || '';
   if (origem && origem !== 'https://' + env.DOMINIO) return json({ erro: 'origem' }, 403);
   const texto = await request.text();
@@ -55,6 +55,9 @@ export async function registrarClique(request, env) {
       res.meta = m.ok ? 'enviado' : m.motivo || m.erro || 'falhou';
       if (m.ok) await env.KV.put(marca, '1', { expirationTtl: 7 * 86400 });
     }
+  }
+  if (corpo.metodo === 'form' && crmLead && env.GHL_PIT) {
+    try { res.crm = await crmLead(env, pessoa, o); } catch (e) { res.crm = { ok: false, erro: String(e.message || e).slice(0, 160) }; }
   }
   return json(res);
 }

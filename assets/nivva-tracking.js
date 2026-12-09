@@ -75,7 +75,8 @@
   window.nvClique = function (dados) {
     try {
       if (window.nvConsent && window.nvConsent() !== 'granted') return;
-      var corpo = Object.assign({}, window.nvAttr || {}, dados, { consent: 'granted', page: window.location.pathname });
+      var ga = (document.cookie.match(/(?:^|;\s*)_ga=GA\d\.\d\.(\d+\.\d+)/) || [])[1];
+      var corpo = Object.assign({}, window.nvAttr || {}, dados, { consent: 'granted', page: window.location.pathname, ga_client_id: ga });
       delete corpo.utm_term;
       navigator.sendBeacon('/api/clique', new Blob([JSON.stringify(corpo)], { type: 'text/plain' }));
     } catch (e) {}
