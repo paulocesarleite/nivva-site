@@ -13,7 +13,7 @@
 
   var STORAGE_KEY = 'nivva_origem';
   var PARAMS = [
-    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content',
     'fbclid', 'gclid', 'ttclid', 'msclkid'
   ];
 
@@ -62,6 +62,29 @@
   }
 
   var origem = capturarOrigem();
+  // Saude: utm_term nunca entra aqui (o nivva-consent.js ja tira da URL).
+  delete origem.utm_term;
+  // Formato lido pelo qa.mjs do squad (source/campaign); o resto segue em nivva_origem.
+  window.nvAttr = Object.assign({}, origem, {
+    source: origem.gclid ? 'google-ads' : (origem.fbclid ? 'meta-ads' : (origem.utm_source || 'direto')),
+    campaign: origem.utm_campaign || ''
+  });
+
+  // A3/A5: avisa o servidor do clique/lead (mesmo event_id do dataLayer, para o CAPI deduplicar com o Pixel).
+  // Só vai se o visitante aceitou cookies; antes disso não sai nada. O servidor responde dry-run até a flag ligar.
+  window.nvClique = function (dados) {
+    try {
+      if (window.nvConsent && window.nvConsent() !== 'granted') return;
+      var ga = (document.cookie.match(/(?:^|;\s*)_ga=GA\d\.\d\.(\d+\.\d+)/) || [])[1];
+      var corpo = Object.assign({}, window.nvAttr || {}, dados, { consent: 'granted', page: window.location.pathname, ga_client_id: ga });
+      delete corpo.utm_term;
+      navigator.sendBeacon('/api/clique', new Blob([JSON.stringify(corpo)], { type: 'text/plain' }));
+    } catch (e) {}
+  };
+
+  function novoEventId() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'ev-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
 
   // Formulario antes do WhatsApp:
   // - artigos do blog: sempre;
@@ -146,8 +169,10 @@
     var link = evento.target.closest('a[href*="wa.me"], a[href*="api.whatsapp.com"]');
     if (!link) return;
 
+    var eventId = novoEventId();
     window.dataLayer.push({
       event: 'whatsapp_click',
+      event_id: eventId,
       pagina: window.location.pathname,
       titulo_pagina: document.title,
       secao: rotuloDoLink(link),
@@ -155,5 +180,8 @@
       destino: link.getAttribute('href'),
       origem: origem
     });
+    // Evento padrao de lead (FASES B8). Mesmo event_id do whatsapp_click, para o CAPI da fase 2 deduplicar.
+    window.dataLayer.push({ event: 'generate_lead', event_id: eventId, lead_source: 'whatsapp', secao: rotuloDoLink(link) });
+    window.nvClique({ metodo: 'whatsapp', event_id: eventId, fbp: (document.cookie.match(/(?:^|;\s*)_fbp=([^;]+)/) || [])[1], fbc: (document.cookie.match(/(?:^|;\s*)_fbc=([^;]+)/) || [])[1] });
   }, true); // captura: registra o clique mesmo se outro handler parar a propagacao
 })();

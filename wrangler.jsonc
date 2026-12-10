@@ -12,5 +12,25 @@
     // Endereços sem barra no final (/blog/artigo), iguais ao sitemap e às tags canonical.
     // Sem isso o Cloudflare redirecionava /artigo para /artigo/ e o Google marcava as páginas como "com redirecionamento".
     "html_handling": "drop-trailing-slash"
+  },
+  // Fase 2 (CRM -> Ads/Meta/GA4). Tudo desligado: ligar só depois do dry-run conferido.
+  // Antes do deploy, criar o KV e descomentar:  wrangler kv namespace create nivva-sync
+  // "kv_namespaces": [{ "binding": "KV", "id": "<id do KV>" }],
+  "vars": {
+    "DOMINIO": "nivva.com.br",
+    "GA4_ID": "G-K2FCP61XPP",
+    "META_PIXEL_ID": "3772384409704328",
+    "GHL_LOCATION": "HcyUHLZEvuUQICvCGAHU",
+    "ADS_CUSTOMER_ID": "1996464795",
+    "ADS_LOGIN_CID": "7901461703",
+    "META_DATASET_ID": "3772384409704328",
+    "WABA_ID": "969856275853333",
+    "META_CAPI_ENABLED": "false",
+    "SYNC_ENABLED": "false",
+    "CLIQUE_ENABLED": "false",
+    "GTM_ID": "GTM-PWV952HD",
+    // X1: ligar só depois de ativar o Google tag gateway no GTM com este mesmo caminho. Vazio = desligado.
+    "GATEWAY_PATH": "",
+    "ADS_REQUIRE_CONSENT": "true"
   }
 }
