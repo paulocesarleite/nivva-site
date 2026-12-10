@@ -10,7 +10,7 @@ import { leadFormulario, leadMensagem } from './servidor/crm-lead.js';
 import { registrarClique, comCookieVisitante } from './servidor/clique.js';
 import { gateway } from './servidor/gateway.js';
 
-// Sincronia CRM -> Ads/Meta/GA4 (fase 2). Venda = oportunidade won em qualquer pipeline.
+// Sincronia CRM -> Ads/Meta/GA4 (fase 2). Venda = oportunidade won nos funis de `pipelines`.
 const CFG_SYNC = {
   modelo: 'local',
   pipelineId: '2DYOzVlngpFhHkhMImy3', // Captação & Agendamento
@@ -20,7 +20,7 @@ const CFG_SYNC = {
   convAgendado: '6883246477', // AGENDAMENTO (conta 1996464795), reutilizada
   convVenda: '6883246483',    // VENDA GANHA (conta 1996464795), reutilizada
   valorConsulta: 700, valorPrograma: 6000, // usados quando a oportunidade não tem valor próprio
-  campoValorTratamento: 'MXKuOq3BIMnVBEQDqWcC', campoProtocolo: 'HkTYUKCqqH26Y8lPJyCp',
+  campoProtocolo: 'HkTYUKCqqH26Y8lPJyCp',
   campoGclid: 'YuLLL4t86mFCeADhDyWw', campoGaClientId: 'IL3hsQGOcSFWMiHJDr34', // A6: campos criados no GHL (09/12/2026)
   campos: { ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
   etapasValor: {},

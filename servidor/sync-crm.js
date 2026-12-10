@@ -1,5 +1,6 @@
 // Squad rt-*: sincronia CRM (GHL) -> Google Ads + Meta + GA4. Chamado por /api/sync (cron externo ou manual).
-// Agendado: opp numa etapa de "agendou" -> Google conv agendado (valor 1) + GA4 qualify_lead.
+// Só os funis de cfg.pipelines (por ID).
+// Agendado: opp numa etapa de "agendou" -> Google conv agendado (valor da opp ou da consulta) + GA4 qualify_lead.
 // Venda: opp com status "won" -> Google conv venda (valor real) + Meta Purchase + GA4 close_convert_lead.
 // Guardrails: dry_run, limite por rodada (LIMITE), flag SYNC_ENABLED desligada por padrão, KV marca o que já foi.
 import { googleOffline, metaEvento, ga4Evento, motivoDefinitivo } from './conversoes.js';
@@ -14,16 +15,14 @@ async function ghl(env, caminho) {
   return r.json();
 }
 
-// Valor: o da oportunidade; sem ele, o campo "Valor do Tratamento"; sem ele, programa (se há protocolo/nome de programa) ou consulta.
+// Valor: o da oportunidade; sem ele, programa (campo de protocolo preenchido ou nome com programa/tratamento/protocolo) ou consulta.
 function valorVenda(o, cfg) {
-  const campo = id => (o.customFields || []).find(f => f.id === id);
-  const v = f => f ? f.fieldValueString ?? f.fieldValue ?? f.value ?? '' : '';
-  const doCampo = Number(String(v(campo(cfg.campoValorTratamento))).replace(/[^\d,]/g, '').replace(',', '.'));
-  const programa = v(campo(cfg.campoProtocolo)) || /programa|tratamento|protocolo/i.test(o.name || '');
-  return Number(o.monetaryValue) || doCampo || (programa ? cfg.valorPrograma : cfg.valorConsulta);
+  const f = (o.customFields || []).find(c => c.id === cfg.campoProtocolo);
+  const programa = (f && (f.fieldValueString || f.fieldValue || f.value)) || /programa|tratamento|protocolo/i.test(o.name || '');
+  return Number(o.monetaryValue) || (programa ? cfg.valorPrograma : cfg.valorConsulta);
 }
 
-// cfg: { pipelines: [ids que entram], pipelineId, etapasAgendou: [], campoGclid, campoGaClientId, convAgendado, convVenda, valorPadrao,
+// cfg: { pipelines: [ids que entram], pipelineId, etapasAgendou: [], campoGclid, campoGaClientId, convAgendado, convVenda, valorConsulta, valorPrograma, campoProtocolo,
 //        etapasValor: { <stageId>: { conv, valor, evento } } }  (perfil b2b: MQL/SQL com valor estimado, conversão secundária)
 export async function syncCrm(env, cfg, { dryRun = true } = {}) {
   if (!dryRun && String(env.SYNC_ENABLED).toLowerCase() !== 'true') return { erro: 'SYNC_ENABLED desligado. Setar true para enviar de verdade.' };
