@@ -14,7 +14,16 @@ async function ghl(env, caminho) {
   return r.json();
 }
 
-// cfg: { pipelineId, etapasAgendou: [], campoGclid, campoGaClientId, convAgendado, convVenda, valorPadrao,
+// Valor: o da oportunidade; sem ele, o campo "Valor do Tratamento"; sem ele, programa (se há protocolo/nome de programa) ou consulta.
+function valorVenda(o, cfg) {
+  const campo = id => (o.customFields || []).find(f => f.id === id);
+  const v = f => f ? f.fieldValueString ?? f.fieldValue ?? f.value ?? '' : '';
+  const doCampo = Number(String(v(campo(cfg.campoValorTratamento))).replace(/[^\d,]/g, '').replace(',', '.'));
+  const programa = v(campo(cfg.campoProtocolo)) || /programa|tratamento|protocolo/i.test(o.name || '');
+  return Number(o.monetaryValue) || doCampo || (programa ? cfg.valorPrograma : cfg.valorConsulta);
+}
+
+// cfg: { pipelines: [ids que entram], pipelineId, etapasAgendou: [], campoGclid, campoGaClientId, convAgendado, convVenda, valorPadrao,
 //        etapasValor: { <stageId>: { conv, valor, evento } } }  (perfil b2b: MQL/SQL com valor estimado, conversão secundária)
 export async function syncCrm(env, cfg, { dryRun = true } = {}) {
   if (!dryRun && String(env.SYNC_ENABLED).toLowerCase() !== 'true') return { erro: 'SYNC_ENABLED desligado. Setar true para enviar de verdade.' };
@@ -28,8 +37,10 @@ export async function syncCrm(env, cfg, { dryRun = true } = {}) {
     }
     return lista;
   };
+  // Só os funis listados em cfg.pipelines (por ID). Busca já filtrada para o teto de páginas não cortar oportunidade.
   const porId = new Map();
-  for (const o of [...await buscar('pipeline_id=' + cfg.pipelineId), ...await buscar('status=won')]) porId.set(o.id, o);
+  const buscas = cfg.pipelines.map(p => `pipeline_id=${p}&status=won`).concat(cfg.etapasAgendou.map(e => `pipeline_id=${cfg.pipelineId}&pipeline_stage_id=${e}`));
+  for (const f of buscas) for (const o of await buscar(f)) if (cfg.pipelines.includes(o.pipelineId)) porId.set(o.id, o);
   let ops = [...porId.values()];
   // Allowlist herdada: com ALLOWLIST_PHONES setada, só esses telefones entram.
   if (env.ALLOWLIST_PHONES) {
@@ -48,8 +59,10 @@ export async function syncCrm(env, cfg, { dryRun = true } = {}) {
     if (ev && !(await env.KV.get('etapa:' + o.id + ':' + o.pipelineStageId))) etapas.push({ o, ev, stage: o.pipelineStageId });
   }
   const total = agendados.length + vendas.length + etapas.length;
-  if (total > LIMITE) return { erro: `ABORT: ${total} conversões numa rodada, limite ${LIMITE}. Conferir antes.`, agendados: agendados.length, vendas: vendas.length };
-  if (dryRun) return { dry_run: true, agendados: agendados.map(o => o.id), vendas: vendas.map(o => ({ id: o.id, valor: o.monetaryValue || cfg.valorPadrao })), etapas: etapas.map(e => ({ id: e.o.id, etapa: e.stage, valor: e.ev.valor })) };
+  const porFunil = {};
+  for (const [tipo, lista] of [['agendados', agendados], ['vendas', vendas]]) for (const o of lista) (porFunil[o.pipelineId] ||= { agendados: 0, vendas: 0 })[tipo]++;
+  if (total > LIMITE) return { erro: `ABORT: ${total} conversões numa rodada, limite ${LIMITE}. Conferir antes.`, agendados: agendados.length, vendas: vendas.length, porFunil };
+  if (dryRun) return { dry_run: true, porFunil, agendados: agendados.map(o => o.id), vendas: vendas.map(o => ({ id: o.id, valor: valorVenda(o, cfg) })), etapas: etapas.map(e => ({ id: e.o.id, etapa: e.stage, valor: e.ev.valor })) };
 
   async function dados(o) {
     const c = (await ghl(env, '/contacts/' + o.contactId).catch(() => ({}))).contact || {};
@@ -67,9 +80,9 @@ export async function syncCrm(env, cfg, { dryRun = true } = {}) {
   const filaAg = [];
   for (const o of agendados) {
     const d = await dados(o);
-    if (d.clientId && !(await env.KV.get('mp:' + o.id + ':qualify_lead')) && await ga4Evento(env, d.clientId, 'qualify_lead', { currency: 'BRL', value: 1 })) { await env.KV.put('mp:' + o.id + ':qualify_lead', '1', { expirationTtl: TTL }); res.ga4++; }
+    if (d.clientId && !(await env.KV.get('mp:' + o.id + ':qualify_lead')) && await ga4Evento(env, d.clientId, 'qualify_lead', { currency: 'BRL', value: Number(o.monetaryValue) || cfg.valorConsulta })) { await env.KV.put('mp:' + o.id + ':qualify_lead', '1', { expirationTtl: TTL }); res.ga4++; }
     if (!d.clique) { await env.KV.put('upl:' + o.id, 'sem-click-id', { expirationTtl: TTL }); continue; }
-    filaAg.push({ id: o.id, clique: d.clique, quando: d.quando, telefone: d.contato.phone, valor: 1 });
+    filaAg.push({ id: o.id, clique: d.clique, quando: d.quando, telefone: d.contato.phone, valor: Number(o.monetaryValue) || cfg.valorConsulta });
   }
   res.agendado = await googleOffline(env, cfg.convAgendado, 'opp-', filaAg);
   if (res.agendado.ok) for (const p of filaAg) await env.KV.put('upl:' + p.id, 'enviado ' + new Date().toISOString(), { expirationTtl: TTL });
@@ -77,7 +90,7 @@ export async function syncCrm(env, cfg, { dryRun = true } = {}) {
   const filaVd = [];
   for (const o of vendas) {
     const d = await dados(o);
-    const valor = Number(o.monetaryValue) || cfg.valorPadrao;
+    const valor = valorVenda(o, cfg);
     // Sem origem guardada não há prova de consentimento: com ADS_REQUIRE_CONSENT=true o Meta não recebe (LGPD).
     let origem = JSON.parse((await env.KV.get('origem:' + o.contactId)) || 'null') || {};
     if (d.ctwa) origem = { ...origem, ctwa_clid: d.ctwa }; // lead de Click-to-WhatsApp: Purchase vai como evento de mensagem

@@ -13,11 +13,14 @@ import { gateway } from './servidor/gateway.js';
 // Sincronia CRM -> Ads/Meta/GA4 (fase 2). Venda = oportunidade won em qualquer pipeline.
 const CFG_SYNC = {
   modelo: 'local',
-  pipelineId: '2DYOzVlngpFhHkhMImy3',
+  pipelineId: '2DYOzVlngpFhHkhMImy3', // Captação & Agendamento
+  // Só os funis da Dra. Milena: Captação & Agendamento e Recuperação / Follow-up (o da Dra. Ana fica de fora).
+  pipelines: ['2DYOzVlngpFhHkhMImy3', 'moEdBoRMKA11VBv5rt7H'],
   etapasAgendou: ['9e9ae711-04ae-4729-bfeb-5ec68000adf0'],
   convAgendado: '6883246477', // AGENDAMENTO (conta 1996464795), reutilizada
   convVenda: '6883246483',    // VENDA GANHA (conta 1996464795), reutilizada
-  valorPadrao: 0,              // ticket médio pendente: envia monetaryValue da opp quando existir
+  valorConsulta: 700, valorPrograma: 6000, // usados quando a oportunidade não tem valor próprio
+  campoValorTratamento: 'MXKuOq3BIMnVBEQDqWcC', campoProtocolo: 'HkTYUKCqqH26Y8lPJyCp',
   campoGclid: 'YuLLL4t86mFCeADhDyWw', campoGaClientId: 'IL3hsQGOcSFWMiHJDr34', // A6: campos criados no GHL (09/12/2026)
   campos: { ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
   etapasValor: {},
@@ -27,6 +30,7 @@ const CFG_SYNC = {
 // Sem tags: tag nova poderia disparar workflow existente do GHL que manda mensagem.
 const CFG_CRM = {
   tags: false,
+  pipelinesFora: ['eNWQxG2Q3CPFOxKZxZVD'], // Dra. Ana: contato desse funil não gera conversão
   campos: { gclid: 'YuLLL4t86mFCeADhDyWw', ga_client_id: 'IL3hsQGOcSFWMiHJDr34', origem: 'Ul1HkLllw4c9UbNQFOr9', campanha: 'U4607wyzNEEOKraFNCS8', codigo: 'KjL91Ora3fmqdtBKoiHA', pagina: 'kL0cCyFT2Fe3wFnZIRqF', ctwa_clid: 'jTyfrztt8WrM9jVvmFJf' },
 };
 

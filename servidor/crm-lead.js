@@ -83,6 +83,10 @@ export async function leadMensagem(env, cfg, d) {
   const ctwa = d.ctwa_clid || d.ctwaClid || d.referral?.ctwa_clid;
   if (!m && ctwa) {
     if (await env.KV.get('vinculo:' + contactId + ':ctwa')) return { ok: true, ignorado: 'já vinculado' };
+    if (cfg.pipelinesFora?.length) {
+      const ops = (await ghl(env, 'GET', `/opportunities/search?location_id=${env.GHL_LOCATION}&contact_id=${contactId}`)).opportunities || [];
+      if (ops.some(op => cfg.pipelinesFora.includes(op.pipelineId))) return { ok: true, ignorado: 'funil fora da conversão' };
+    }
     const o = { ctwa_clid: ctwa, utm_source: 'meta-ctwa', ts: Date.now() };
     await guardarOrigem(env, contactId, o);
     if (cfg.campos?.ctwa_clid) await ghl(env, 'PUT', '/contacts/' + contactId, { customFields: [{ id: cfg.campos.ctwa_clid, field_value: String(ctwa).slice(0, 250) }] });
